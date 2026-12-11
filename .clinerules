@@ -1,0 +1,25 @@
+# Cline rules for Snake repository
+
+## ⛔ Git commits — NEVER without explicit permission
+
+You must **NEVER** run `git commit`, `git push`, or any command that creates a commit or pushes to a remote unless the user explicitly tells you to do so in the current message.
+
+If you have made changes to files, leave them in the working tree (uncommitted). Do not assume the user wants them committed just because a feature is finished or a bug is fixed.
+
+Wait for the user to say something equivalent to "commit", "push", or "ship it" before touching git.
+
+### Allowed without permission
+- Reading files
+- Running tests (`npm test`)
+- Starting/stopping the local server
+- Editing source files (working tree only)
+
+### Not allowed without permission
+- `git commit`
+- `git push`
+- `git add` followed by commit
+- Any `git` command that modifies history or remote state
+
+## Scoreboard data caveat
+
+Scores are stored in `scores.json` on the server filesystem. Railway's filesystem is ephemeral across deploys, so scores will reset when the app redeploys. This is by design for simplicity.

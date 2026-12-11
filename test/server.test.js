@@ -43,6 +43,13 @@ test('scripts and styles are served with the right type', async () => {
   }
 });
 
+test('assets are revalidated so an edit or deploy is never served stale', async () => {
+  for (const file of ['/', '/game.js', '/board.js', '/style.css']) {
+    const res = await fetch(base + file);
+    assert.equal(res.headers.get('cache-control'), 'no-cache', `${file} cache-control`);
+  }
+});
+
 test('/healthz is healthy', async () => {
   const res = await fetch(base + '/healthz');
   assert.equal(res.status, 200);

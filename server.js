@@ -142,8 +142,10 @@ async function handle(req, res) {
   const headers = {
     'Content-Type': type,
     ETag: etag,
-    // the page is always revalidated; everything else can be reused for an hour
-    'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600',
+    // Always revalidate before reuse. An unchanged file answers 304 (cheap); a changed
+    // file is picked up straight away. Without this, an edited or redeployed JS/CSS file
+    // keeps being served from the browser cache for up to an hour (max-age).
+    'Cache-Control': 'no-cache',
     Vary: 'Accept-Encoding',
   };
 

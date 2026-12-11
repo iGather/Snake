@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#17324d">
 <title>Snakes and Ladders Dash</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=2">
 </head>
 <body>
 <main id="main">
@@ -46,7 +46,9 @@
   </div>
 </main>
 <noscript>This game needs JavaScript turned on.</noscript>
-<script src="board.js"></script>
-<script src="game.js"></script>
+<!-- ?v=N is a cache-buster: bump it to force browsers to fetch a fresh copy.
+     (The server now revalidates every asset, so this is belt-and-braces.) -->
+<script src="board.js?v=2"></script>
+<script src="game.js?v=2"></script>
 </body>
 </html>
