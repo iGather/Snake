@@ -171,6 +171,64 @@ function start(m){
   a1.textContent=m===1?'ACTION  ·  Space':'P1  ·  Z';a2.textContent='P2  ·  M';
   help.textContent=m===1?'Press Space on a green ladder square to climb. Miss it and the next square is a snake. Press anywhere else and you stumble. Look ahead: the first ladder is not always the best one. At square 250 a caterpillar starts chasing you. If it catches you, game over!':'Split screen: P1 presses Z, P2 presses M. Your rival shows as a ghost. Hit your key on a green ladder square to climb. Miss it and the next square is a snake. Press anywhere else and you stumble. Look ahead: the first ladder is not always the best one. At square 250 your own caterpillar starts chasing you. If it catches you, you are out!';
 }
+// Scoreboard: name + time, top 10 per mode+difficulty, stored server-side in scores.json
+let savedName='';
+
+async function fetchScores(m,d){
+  try{
+    const r=await fetch(`/api/scores?mode=${m}&diff=${encodeURIComponent(d)}`);
+    return await r.json();
+  }catch{return[];}
+}
+
+async function postScore(name,m,d,t){
+  try{
+    await fetch('/api/scores',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mode:m,diff:d,time:t})});
+  }catch{}
+}
+
+function showScoreboard(m=1,d=diff){
+  document.getElementById('scoreboard-mode').textContent=`Mode ${m} &middot; ${d}`;
+  document.getElementById('scoreboard-list').textContent='Loading…';
+  document.getElementById('scoreboard').hidden=false;
+  menu.hidden=true;acts.hidden=true;
+  fetchScores(m,d).then(list=>{
+    const container=document.getElementById('scoreboard-list');
+    container.innerHTML='';
+    if(!list.length){container.textContent='No scores yet — be the first!';return;}
+    list.forEach((s,i)=>{
+      const row=document.createElement('div');
+      row.innerHTML=`<span class="rank">${i+1}.</span><span class="name">${escapeHtml(s.name)}</span><span class="time">${s.time.toFixed(1)}s</span>`;
+      container.appendChild(row);
+    });
+  });
+}
+
+function hideScoreboard(){document.getElementById('scoreboard').hidden=true;menu.hidden=false;acts.hidden=false;}
+
+function escapeHtml(t){return t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c]));}
+
+function showSaveScore(t){
+  document.getElementById('final-time').textContent=t;
+  document.getElementById('final-mode').textContent=diff;
+  document.getElementById('player-name').value=savedName||'';
+  document.getElementById('save-score').hidden=false;
+  menu.hidden=true;acts.hidden=true;
+  document.getElementById('player-name').focus();
+}
+
+function submitScore(){
+  const name=document.getElementById('player-name').value.trim();
+  if(!name){document.getElementById('player-name').focus();return;}
+  savedName=name;
+  const t=parseFloat(document.getElementById('final-time').textContent);
+  postScore(name,mode,diff,t).then(()=>{
+    document.getElementById('save-score').hidden=true;
+    menu.hidden=false;acts.hidden=false;
+    document.getElementById('msg').textContent='Score saved!';
+  });
+}
+
 const who=i=>mode===1?'You':'P'+(i+1);
 function press(i){
   const pl=players[i];
@@ -212,8 +270,13 @@ function step(dt){
   const w=players.findIndex(p=>p.pos>=END&&!p.move);
   if(w>=0){
     state='won';wonAt=performance.now();
-    if(mode===1){best[diff]=Math.min(best[diff]??Infinity,time);msg.textContent=`You made it in ${time.toFixed(1)}s on ${diff}. Best: ${best[diff].toFixed(1)}s`}
-    else msg.textContent=`Player ${w+1} wins in ${time.toFixed(1)}s (${diff})!`;
+    if(mode===1){
+      best[diff]=Math.min(best[diff]??Infinity,time);
+      msg.textContent=`You made it in ${time.toFixed(1)}s on ${diff}. Best: ${best[diff].toFixed(1)}s`;
+      showSaveScore(time.toFixed(1));
+      return;
+    }
+    msg.textContent=`Player ${w+1} wins in ${time.toFixed(1)}s (${diff})!`;
     menuTitle.textContent=msg.textContent;menu.hidden=false;msg.innerHTML='&nbsp;';
   }
 }
@@ -238,6 +301,10 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>{if(e.key===' ')e.preventDefault()});
 for(const [id,m] of [['b1',1],['b2',2]])document.getElementById(id).addEventListener('click',e=>{start(m);e.currentTarget.blur();window.focus()});
+document.getElementById('b3').addEventListener('click',e=>{showScoreboard();e.currentTarget.blur();window.focus()});
+document.getElementById('close-scoreboard').addEventListener('click',hideScoreboard);
+document.getElementById('submit-score').addEventListener('click',submitScore);
+document.getElementById('player-name').addEventListener('keydown',e=>{if(e.key==='Enter')submitScore()});
 for(const [id,i] of [['a1',0],['a2',1]])document.getElementById(id).addEventListener('pointerdown',e=>{e.preventDefault();press(i)});
 document.getElementById('seg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;diff=b.dataset.d;
   for(const o of b.parentNode.children)o.setAttribute('aria-pressed',o===b);b.blur()});

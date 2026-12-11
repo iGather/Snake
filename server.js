@@ -14,6 +14,20 @@ const path = require('node:path');
 const zlib = require('node:zlib');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
+const SCORES_FILE = path.join(__dirname, 'scores.json');
+
+async function readScores() {
+  try {
+    const data = await fs.readFile(SCORES_FILE, 'utf8');
+    return JSON.parse(data);
+  } catch {
+    return {};
+  }
+}
+
+async function writeScores(scores) {
+  await fs.writeFile(SCORES_FILE, JSON.stringify(scores, null, 2));
+}
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -61,12 +75,50 @@ function resolvePublicPath(urlPath) {
 }
 
 async function handle(req, res) {
-  if (req.method !== 'GET' && req.method !== 'HEAD') {
-    res.setHeader('Allow', 'GET, HEAD');
+  if (req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'POST') {
+    res.setHeader('Allow', 'GET, HEAD, POST');
     return sendText(res, 405, 'Method not allowed', req);
   }
 
   const { pathname } = new URL(req.url, 'http://localhost');
+
+  if (req.method === 'POST' && pathname !== '/api/scores') {
+    res.setHeader('Allow', 'GET, HEAD, POST');
+    return sendText(res, 405, 'Method not allowed', req);
+  }
+
+  if (pathname === '/api/scores') {
+    if (req.method === 'GET') {
+      const searchParams = new URL(req.url, 'http://localhost').searchParams;
+      const mode = searchParams.get('mode');
+      const diff = searchParams.get('diff');
+      const key = `${mode}-${diff}`;
+      const scores = await readScores();
+      return send(res, 200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+        JSON.stringify(scores[key] || []));
+    }
+    if (req.method === 'POST') {
+      let body = '';
+      for await (const chunk of req) body += chunk;
+      let data;
+      try { data = JSON.parse(body); } catch { return sendText(res, 400, 'Invalid JSON', req); }
+      const { name, mode, diff, time } = data;
+      if (typeof name !== 'string' || !name.trim() || !['1', '2'].includes(String(mode)) ||
+          !['easy', 'medium', 'hard', 'extreme'].includes(diff) || typeof time !== 'number') {
+        return sendText(res, 400, 'Invalid score', req);
+      }
+      const scores = await readScores();
+      const key = `${mode}-${diff}`;
+      const list = scores[key] || [];
+      list.push({ name: name.trim().slice(0, 20), mode: Number(mode), diff, time, at: Date.now() });
+      list.sort((a, b) => a.time - b.time);
+      scores[key] = list.slice(0, 10);
+      await writeScores(scores);
+      return send(res, 200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+        JSON.stringify({ ok: true, top10: scores[key] }));
+    }
+    return sendText(res, 405, 'Method not allowed', req);
+  }
 
   if (pathname === '/healthz') {
     return send(res, 200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },

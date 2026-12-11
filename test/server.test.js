@@ -60,9 +60,12 @@ test('files outside public/ cannot be read', async () => {
   }
 });
 
-test('only GET and HEAD are allowed', async () => {
+test('only GET and HEAD are allowed on static paths; POST is allowed on /api/scores', async () => {
   assert.equal((await fetch(base + '/', { method: 'POST' })).status, 405);
   assert.equal((await fetch(base + '/', { method: 'HEAD' })).status, 200);
+  // POST to /api/scores with invalid body returns 400 (not 405), proving the route exists
+  const res = await fetch(base + '/api/scores', { method: 'POST', body: 'not json' });
+  assert.equal(res.status, 400);
 });
 
 test('security headers are set', async () => {
