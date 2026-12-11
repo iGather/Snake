@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="A fast one-button snakes and ladders race with a caterpillar chasing you. One or two players.">
+<meta name="theme-color" content="#17324d">
+<title>Snakes and Ladders Dash</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="main">
+  <h1>Snakes and Ladders Dash</h1>
+  <p id="help">Pick a mode to start. Press the key on a green ladder square to climb. Miss it and the next square is a snake. Press anywhere else and you stumble.</p>
+  <div class="stage">
+    <canvas id="c" width="560" height="400" aria-label="Game board"></canvas>
+    <div class="menu" id="menu">
+      <p class="menutitle" id="menuTitle">Choose a level and mode</p>
+      <div class="seg" id="seg" role="group" aria-label="Difficulty">
+        <button data-d="easy" aria-pressed="false">Easy</button>
+        <button data-d="medium" aria-pressed="false">Medium</button>
+        <button data-d="hard" aria-pressed="true">Hard</button>
+        <button data-d="extreme" aria-pressed="false">Extreme</button>
+      </div>
+      <button id="b1">1 player (Space)</button>
+      <button id="b2">2 players (Z / M)</button>
+    </div>
+  </div>
+  <div class="acts" id="acts" hidden>
+    <button class="act" id="a1">ACTION</button>
+    <button class="act" id="a2">P2</button>
+  </div>
+  <p id="msg" aria-live="polite">&nbsp;</p>
+</main>
+<noscript>This game needs JavaScript turned on.</noscript>
+<script src="board.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

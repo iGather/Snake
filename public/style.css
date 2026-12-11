@@ -1,0 +1,34 @@
+/* Base styles (the page has no other stylesheet) */
+html{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0}
+[hidden]{display:none!important}
+
+/* Layout: one centred column: rules, board (one or two panels), action buttons under each panel, status, mode buttons */
+:root{--bg:#17324d;--fg:#fff;--accent:#ffd23f;--p1:#6a3fd1;--p2:#e8590c;--font:system-ui,sans-serif;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--font);padding-block:16px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+main{max-width:600px;margin:auto;display:flex;flex-direction:column;gap:12px;text-align:center}
+main.wide{max-width:1000px}
+h1{margin:0;font-size:24px}p{margin:0}
+canvas{width:100%;height:auto;border-radius:8px;touch-action:manipulation}
+.acts{display:grid;grid-template-columns:1fr;gap:12px}
+.acts.two{grid-template-columns:1fr 1fr;column-gap:.5%}
+.stage{position:relative}
+.menu{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:12px;background:rgba(23,50,77,.75);border-radius:8px}
+.menutitle{font-size:24px;font-weight:700;text-wrap:balance}
+button{font:700 18px var(--font);padding:14px;border:0;border-radius:8px;background:var(--accent);color:#17324d;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.menu>button{width:min(300px,80%)}
+.seg{display:flex;gap:6px;width:min(380px,90%)}
+.seg button{flex:1;min-width:0;padding:8px 2px;font-size:14px;background:rgba(255,255,255,.2);color:#fff}
+.seg button[aria-pressed=true]{background:#fff;color:#17324d}
+.act{padding:18px 6px;font-size:17px;color:#fff;min-width:0}
+#a1{background:var(--p1)}#a2{background:var(--p2)}
+.act:active{filter:brightness(1.25);transform:scale(.98)}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (max-height:520px){
+  h1,#help{display:none}
+  body{padding-block:8px}main{gap:8px}
+  .menu{gap:8px}.menutitle{font-size:18px}.menu>button{padding:10px;font-size:16px}.seg button{padding:6px 4px;font-size:14px}.act{padding:12px 6px}
+  main{max-width:min(600px,calc((100vh - 112px)*1.4))}
+  main.wide{max-width:calc((100vh - 112px)*2.8)}
+}

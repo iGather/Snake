@@ -1,0 +1,135 @@
+'use strict';
+/*
+ * Tiny static file server for Snakes and Ladders Dash. No npm dependencies.
+ *
+ *   npm start           run on http://localhost:3000
+ *   PORT=8080 npm start use another port (Railway sets PORT for you)
+ *
+ * It serves the files in ./public, answers /healthz for Railway's health check,
+ * and adds basic security and caching headers.
+ */
+const http = require('node:http');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const zlib = require('node:zlib');
+
+const PUBLIC_DIR = path.join(__dirname, 'public');
+
+const TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+};
+const COMPRESSIBLE = new Set(['.html', '.css', '.js', '.json', '.svg', '.txt', '.webmanifest']);
+
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'X-Frame-Options': 'SAMEORIGIN',
+  'Content-Security-Policy':
+    "default-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+};
+
+function send(res, status, headers, body) {
+  res.writeHead(status, { ...SECURITY_HEADERS, ...headers });
+  res.end(body);
+}
+
+function sendText(res, status, text, req) {
+  send(res, status, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }, req && req.method === 'HEAD' ? undefined : text);
+}
+
+// Turn a request URL into a file inside ./public, or null if it is not allowed.
+function resolvePublicPath(urlPath) {
+  let decoded;
+  try {
+    decoded = decodeURIComponent(urlPath);
+  } catch {
+    return null;
+  }
+  if (decoded.includes('\0')) return null;
+  if (decoded.endsWith('/')) decoded += 'index.html';
+  const file = path.resolve(PUBLIC_DIR, '.' + path.posix.normalize('/' + decoded));
+  if (file !== PUBLIC_DIR && !file.startsWith(PUBLIC_DIR + path.sep)) return null;
+  return file;
+}
+
+async function handle(req, res) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.setHeader('Allow', 'GET, HEAD');
+    return sendText(res, 405, 'Method not allowed', req);
+  }
+
+  const { pathname } = new URL(req.url, 'http://localhost');
+
+  if (pathname === '/healthz') {
+    return send(res, 200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+      req.method === 'HEAD' ? undefined : JSON.stringify({ status: 'ok' }));
+  }
+
+  const file = resolvePublicPath(pathname);
+  if (!file) return sendText(res, 400, 'Bad request', req);
+
+  let stat;
+  try {
+    stat = await fs.stat(file);
+    if (!stat.isFile()) throw new Error('not a file');
+  } catch {
+    return sendText(res, 404, 'Not found', req);
+  }
+
+  const ext = path.extname(file).toLowerCase();
+  const type = TYPES[ext] || 'application/octet-stream';
+  const etag = `W/"${stat.size.toString(16)}-${Math.floor(stat.mtimeMs).toString(16)}"`;
+  const headers = {
+    'Content-Type': type,
+    ETag: etag,
+    // the page is always revalidated; everything else can be reused for an hour
+    'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=3600',
+    Vary: 'Accept-Encoding',
+  };
+
+  if (req.headers['if-none-match'] === etag) return send(res, 304, headers);
+
+  let body = await fs.readFile(file);
+  if (COMPRESSIBLE.has(ext) && body.length > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+    body = zlib.gzipSync(body);
+    headers['Content-Encoding'] = 'gzip';
+  }
+  headers['Content-Length'] = body.length;
+  send(res, 200, headers, req.method === 'HEAD' ? undefined : body);
+}
+
+function createServer() {
+  return http.createServer((req, res) => {
+    handle(req, res).catch((err) => {
+      console.error(err);
+      if (!res.headersSent) sendText(res, 500, 'Server error');
+      else res.destroy();
+    });
+  });
+}
+
+module.exports = { createServer };
+
+if (require.main === module) {
+  const port = Number(process.env.PORT) || 3000;
+  const host = process.env.HOST || '0.0.0.0'; // Railway needs 0.0.0.0, not localhost
+  const server = createServer();
+  server.listen(port, host, () => console.log(`Snakes and Ladders Dash running on http://localhost:${port} (listening on ${host}:${port})`));
+
+  // Railway sends SIGTERM when it replaces a deployment: finish open requests, then exit.
+  const shutdown = (signal) => {
+    console.log(`${signal} received, shutting down`);
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
+}

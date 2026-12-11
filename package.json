@@ -1,0 +1,16 @@
+{
+  "name": "snakes-and-ladders-dash",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A fast one-button snakes and ladders race with a caterpillar chasing you. One or two players.",
+  "license": "UNLICENSED",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
