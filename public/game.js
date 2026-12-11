@@ -1,7 +1,7 @@
 /* Snakes and Ladders Dash: game loop, drawing and input. The board itself is in board.js. */
 const menu=document.getElementById('menu'),menuTitle=document.getElementById('menuTitle');
 const acts=document.getElementById('acts'),a1=document.getElementById('a1'),a2=document.getElementById('a2');
-const cv=document.getElementById('c'),x=cv.getContext('2d'),msg=document.getElementById('msg'),help=document.getElementById('help');
+const cv=document.getElementById('c'),x=cv.getContext('2d');
 const { COLS, ROWS, END } = Board;
 const S=60,STALL=.225;
 // Each panel is a zoomed-in camera locked on the walker: 7 squares wide and 5 squares high.
@@ -165,11 +165,10 @@ function start(m){
   mode=m;players=Array.from({length:m},()=>({pos:0,move:null,stall:0,cx:0,cy:0,boss:null,alert:0,caught:false}));
   cv.width=m===2?PW*2+DIV:PW;cv.height=PH;
   for(const pl of players){const q=pointOf(pl);pl.cx=q.x;pl.cy=q.y}
-  menu.hidden=true;state='count';cd=0;time=0;msg.textContent='Get ready…';
+  menu.hidden=true;state='count';cd=0;time=0;
   document.getElementById('main').classList.toggle('wide',m===2);
   acts.hidden=false;acts.classList.toggle('two',m===2);a2.hidden=m===1;
   a1.textContent=m===1?'ACTION  ·  Space':'P1  ·  Z';a2.textContent='P2  ·  M';
-  help.textContent=m===1?'Press Space on a green ladder square to climb. Miss it and the next square is a snake. Press anywhere else and you stumble. Look ahead: the first ladder is not always the best one. At square 250 a caterpillar starts chasing you. If it catches you, game over!':'Split screen: P1 presses Z, P2 presses M. Your rival shows as a ghost. Hit your key on a green ladder square to climb. Miss it and the next square is a snake. Press anywhere else and you stumble. Look ahead: the first ladder is not always the best one. At square 250 your own caterpillar starts chasing you. If it catches you, you are out!';
 }
 // Scoreboard: name + time, top 10 per mode+difficulty, stored server-side in scores.json
 let savedName='';
@@ -225,7 +224,6 @@ function submitScore(){
   postScore(name,mode,diff,t).then(()=>{
     document.getElementById('save-score').hidden=true;
     menu.hidden=false;acts.hidden=false;
-    document.getElementById('msg').textContent='Score saved!';
   });
 }
 
@@ -234,14 +232,12 @@ function press(i){
   const pl=players[i];
   if(state!=='play'||!pl||pl.move||pl.stall>0)return;
   const sq=Math.round(pl.pos),snake=sq in snakes,to=snake?snakes[sq]:ladders[sq];
-  if(to===undefined){pl.stall=STALL;msg.textContent=`${who(i)} stumbled!`;return}
+  if(to===undefined){pl.stall=STALL;return}
   pl.move={from:sq,to,t:0,snake};
-  msg.textContent=snake?`${who(i)}: a snake! Sliding back…`:`${who(i)} climbs!`;
 }
 function bossStep(pl,i,dt){
   if(!pl.boss){
-    if(pl.pos>=MID){pl.boss={pos:MID-BOSS_GAP,dir:1,age:0,bitten:false};pl.alert=1.8;
-      msg.textContent=mode===1?'The caterpillar is after you!':`P${i+1}'s caterpillar is out!`}
+    if(pl.pos>=MID){pl.boss={pos:MID-BOSS_GAP,dir:1,age:0,bitten:false};pl.alert=1.8;}
     return;
   }
   const b=pl.boss;b.age+=dt;if(b.bitten||b.age<.6)return;
@@ -263,8 +259,8 @@ function step(dt){
   const c=players.findIndex(p=>p.caught);
   if(c>=0){
     state='won';wonAt=performance.now();
-    msg.textContent=mode===1?`GAME OVER! The caterpillar caught you at square ${Math.round(players[0].pos)+1}.`:`Player ${2-c} wins! P${c+1} was caught by the caterpillar.`;
-    menuTitle.textContent=msg.textContent;menu.hidden=false;msg.innerHTML='&nbsp;';
+    menuTitle.textContent=mode===1?`GAME OVER! The caterpillar caught you at square ${Math.round(players[0].pos)+1}.`:`Player ${2-c} wins! P${c+1} was caught by the caterpillar.`;
+    menu.hidden=false;
     return;
   }
   const w=players.findIndex(p=>p.pos>=END&&!p.move);
@@ -272,17 +268,17 @@ function step(dt){
     state='won';wonAt=performance.now();
     if(mode===1){
       best[diff]=Math.min(best[diff]??Infinity,time);
-      msg.textContent=`You made it in ${time.toFixed(1)}s on ${diff}. Best: ${best[diff].toFixed(1)}s`;
+      menuTitle.textContent=`You made it in ${time.toFixed(1)}s on ${diff}. Best: ${best[diff].toFixed(1)}s`;
       showSaveScore(time.toFixed(1));
       return;
     }
-    msg.textContent=`Player ${w+1} wins in ${time.toFixed(1)}s (${diff})!`;
-    menuTitle.textContent=msg.textContent;menu.hidden=false;msg.innerHTML='&nbsp;';
+    menuTitle.textContent=`Player ${w+1} wins in ${time.toFixed(1)}s (${diff})!`;
+    menu.hidden=false;
   }
 }
 function frame(now){
   const dt=last===null?0:Math.min((now-last)/1000,.05);last=now;
-  if(state==='count'){cd+=dt;if(cd>=1.8){state='play';time=0;msg.textContent='Go!'}}
+  if(state==='count'){cd+=dt;if(cd>=1.8){state='play';time=0}}
   if(state==='play'){
     step(dt);
   }
