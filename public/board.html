@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#17324d">
+<title>Board editor - Snakes and Ladders Dash</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="board-editor.css">
+</head>
+<body>
+<header>
+  <h1>Board editor</h1>
+</header>
+
+<section class="help">
+  <h2>How to use it</h2>
+  <ol>
+    <li>Click a plain square to start a jump.</li>
+    <li>Click the square it should send you to. A <b>higher</b> square makes a <b>ladder</b>; a <b>lower</b> square makes a <b>snake</b>.</li>
+    <li>Click a green or red square to delete that jump.</li>
+    <li>Press <b>Save</b> to keep it, then reload the game to play it. (<b>Undo</b> takes back your last change.)</li>
+  </ol>
+  <ul class="legend">
+    <li><span class="chip ladder"></span> green = ladder (climbs you up - green means go)</li>
+    <li><span class="chip snake"></span> red = snake (slides you down - red is bad)</li>
+    <li><span class="chip end"></span> pale = the square a jump lands on</li>
+  </ul>
+</section>
+
+<main>
+  <div class="boardwrap">
+    <div class="board">
+      <div class="grid" id="grid"></div>
+      <svg class="links" id="links" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <p class="axis">500 at the top, 1 at the bottom - the same view as the game. The arrow points where the jump takes you.</p>
+  </div>
+  <aside class="panel">
+    <p class="status" id="status">Loading board.txt...</p>
+    <p class="counts" id="counts"></p>
+    <label class="ver">Board version <input id="version" type="number" min="1" step="1" value="1"></label>
+    <div class="buttons">
+      <button id="save" class="primary">Save</button>
+      <button id="download">Download</button>
+      <button id="undo">Undo</button>
+      <button id="reload">Reload from file</button>
+      <button id="clear" class="danger">Start again (clear board)</button>
+    </div>
+    <p class="note"><b>Save</b> writes <b>public/board.txt</b> on this computer so you can play it straight away. <b>Start again</b> empties the board so you can lay out a new one from scratch (<b>Undo</b> puts it back). Bump the <b>version</b> when the board changes, so old leaderboard times stay separate. On Railway, saving lasts until the next deploy - use <b>Download</b> and commit the file to keep it.</p>
+  </aside>
+</main>
+<script src="board.js"></script>
+<script src="board-editor.js"></script>
+</body>
+</html>

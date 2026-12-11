@@ -88,5 +88,54 @@
     return { ladders, snakes };
   }
 
-  return { COLS, ROWS, END, DILEMMAS, build };
+  // Parse a hand-written board file (see public/board.txt) into { ladders, snakes, version }.
+  // Squares in the file are the numbers shown in the game (1..END+1); internally they are 0-based.
+  // Throws an Error with a readable message on a malformed line or a square used twice.
+  function parse(text) {
+    const ladders = {}, snakes = {};
+    let version = 1;
+    const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+    const lines = String(text).split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+      const raw = lines[i].trim();
+      if (!raw || raw.startsWith('#')) continue;
+      const at = `line ${i + 1} ("${raw}")`;
+      const vm = /^version\s*:\s*(\d+)$/i.exec(raw);
+      if (vm) { version = Number(vm[1]); continue; }
+      const m = /^([LS])\s+(\d+)\s+(\d+)$/i.exec(raw);
+      if (!m) throw new Error(`${at}: expected "L <from> <to>", "S <from> <to>" or "version: N"`);
+      const kind = m[1].toUpperCase();
+      const from = Number(m[2]) - 1, to = Number(m[3]) - 1;
+      if (has(ladders, from) || has(snakes, from)) throw new Error(`${at}: square ${from + 1} is used as a jump start more than once`);
+      (kind === 'L' ? ladders : snakes)[from] = to;
+    }
+    return { ladders, snakes, version };
+  }
+
+  // Check a parsed layout against the rules the game relies on. Returns { errors, warnings }.
+  function validate({ ladders, snakes, version }) {
+    const errors = [], warnings = [];
+    const N = END + 1; // squares are shown as 1..N
+    const starts = new Set(), lands = new Map();
+    const jump = (from, to, kind) => {
+      const name = kind === 'L' ? 'ladder' : 'snake';
+      if (from < 0 || from >= N) errors.push(`${name} starts off the board at ${from + 1}`);
+      if (to < 0 || to >= N) errors.push(`${name} at ${from + 1} ends off the board at ${to + 1}`);
+      if (kind === 'L' && to <= from) errors.push(`ladder ${from + 1} -> ${to + 1} must go up`);
+      if (kind === 'S' && to >= from) errors.push(`snake ${from + 1} -> ${to + 1} must go down`);
+      if (kind === 'L' && to === END) errors.push(`ladder ${from + 1} -> ${to + 1} lands straight on the finish`);
+      starts.add(from);
+      if (lands.has(to)) errors.push(`square ${to + 1} is the end of both ${lands.get(to)} and ${name} ${from + 1} -> ${to + 1}`);
+      else lands.set(to, `${name} ${from + 1} -> ${to + 1}`);
+    };
+    for (const [from, to] of Object.entries(ladders)) jump(Number(from), to, 'L');
+    for (const [from, to] of Object.entries(snakes)) jump(Number(from), to, 'S');
+    for (const s of starts) if (lands.has(s)) errors.push(`square ${s + 1} is both a jump start and a jump end`);
+    if (Object.keys(ladders).length < 1) errors.push('there are no ladders');
+    else if (Object.keys(ladders).length < 10) warnings.push(`only ${Object.keys(ladders).length} ladders - the game may be very slow`);
+    if (!Number.isInteger(version) || version < 1) errors.push('version must be a whole number of 1 or more');
+    return { errors, warnings };
+  }
+
+  return { COLS, ROWS, END, DILEMMAS, build, parse, validate };
 });

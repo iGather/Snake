@@ -39,23 +39,33 @@ Other commands:
 | Command | What it does |
 |---|---|
 | `npm run dev` | Same as `npm start`, but restarts the server when `server.js` changes. Refresh the browser after editing files in `public/`. |
-| `npm test` | Checks the board (every ladder has its snake, no shared landing squares, even spacing) and the server (pages, health check, no access outside `public/`). |
+| `npm test` | Checks the board file (parses, valid jumps, on the board) and the server (pages, health check, no access outside `public/`). |
+| `npm run board` | Prints the board as a picture and a pair list, straight from `public/board.txt`. |
+| `npm run board:check` | Validates `public/board.txt` only (non-zero exit code if it is broken). |
 | `$env:PORT=3001; npm start` | Run on another port (PowerShell). Use this if port 3000 is busy. |
 
 You can also press **F5** in VS Code to start the server from the debugger.
+
+The **board editor** is at <http://localhost:3000/board.html>.
 
 ## Project layout
 
 ```
 public/
-  index.html   the page
-  style.css    layout and colours
-  board.js     where the ladders and snakes go (also used by the tests)
-  game.js      the game: loop, drawing, input, caterpillar
-  favicon.svg  tab icon
-server.js      small static file server (listens on $PORT, /healthz for Railway)
-test/          npm test
-railway.json   start command and health check for Railway
+  index.html        the game page
+  style.css         layout and colours
+  board.html        board editor: see the whole board and click to place jumps
+  board-editor.css  styles for the editor
+  board-editor.js   editor behaviour
+  board.txt         where the ladders and snakes go (the editor reads and writes this)
+  board.js          reads board.txt (also used by the game, tests and scripts)
+  game.js           the game: loop, drawing, input, caterpillar
+  favicon.svg       tab icon
+scripts/
+  board.js          npm run board / npm run board:check
+server.js           small static file server (listens on $PORT, /healthz for Railway)
+test/               npm test
+railway.json        start command and health check for Railway
 ```
 
 ## Put it on GitHub
@@ -95,9 +105,35 @@ git push
 | Walking speed for each level | `SPEEDS` at the top of `public/game.js` |
 | Caterpillar speed, start distance, warning distance | `BOSS_MULT`, `BOSS_GAP`, `WARN` in `public/game.js` (it appears at `MID`, square 250) |
 | How long a stumble lasts | `STALL` in `public/game.js` |
-| Ladders and snakes | `public/board.js`. The five hand-placed "take it now or wait" choices are in `DILEMMAS`. Run `npm test` after any change to check the board still follows the rules. |
+| Ladders and snakes | `public/board.txt` (see below). Run `npm run board` to see it and `npm test` to check it. |
 
-The board uses a fixed seed, so every game has the same layout and best times can be compared. Best times are kept only until the page is reloaded.
+## Editing the board
+
+The ladders and snakes live in `public/board.txt`. The easy way to change them is the **board editor** at <http://localhost:3000/board.html>: it shows the whole board and you place jumps by clicking. Click a plain square, then click where it sends you - a **higher** square makes a ladder (you press to climb it), a **lower** square makes a snake (it slides you down). Click a green or red square to delete its jump. **Save** writes the change so the game picks it up, **Download** gives you the file to commit, and there is **Undo** and **Clear all**. The editor writes the same `public/board.txt` the game reads.
+
+You can also edit `public/board.txt` by hand if you prefer. It is a plain text file, one jump per line, using the square numbers you see in the game (1-500). (Green is always a ladder, red is always a snake.)
+
+```
+L <from> <to>    a ladder: press your key on <from> to climb to <to>  (<to> is higher)
+S <from> <to>    a snake : landing on <from> slides you down to <to>  (<to> is lower)
+```
+
+Blank lines, and lines starting with `#`, are ignored. The file also has a `version:` line (see below).
+
+```
+npm run board        see the board as a picture, plus the list of jumps
+npm run board:check  check the file only, without printing the picture
+```
+
+The rules the game relies on are checked for you, with clear messages: ladders go up, snakes go down, jumps stay on the board, and no square is used twice (as a start, or as a landing). `npm run board` and `npm test` both tell you if something is wrong.
+
+**If you change the board, bump the `version:` number.** Scores are grouped by version, so old times are kept separate from new ones on the leaderboard. Leave the version alone and every game uses exactly the same board, so times stay comparable.
+
+If `board.txt` is missing or broken the game falls back to its built-in board, so it always starts.
+
+## The scoreboard
+
+When you finish a one-player game you can save your name and time. Times are kept on the server in `scores.json`: the top 10 for each mode, level and board version. Railway's disk is wiped on each deploy, so scores reset whenever the game is redeployed.
 
 ## Troubleshooting
 
@@ -105,7 +141,7 @@ The board uses a fixed seed, so every game has the same layout and best times ca
 - **"Port 3000 is already in use":** run on another port: `$env:PORT=3001; npm start`.
 - **Railway shows "Application failed to respond":** open the service's **Deploy Logs**. The server must listen on `0.0.0.0` and on `$PORT`, which `server.js` already does, so the usual cause is a failed build or a wrong start command (it should be `npm start`).
 - **Railway deploy fails the health check:** check that `/healthz` opens in the deployed domain, and that nothing else overrides the start command in the service settings.
-- **Old version shows after a deploy:** hard refresh with **Ctrl + F5**. The page itself is never cached, but scripts can be for up to an hour.
+- **Old version shows after a deploy:** hard refresh with **Ctrl + F5**. (The server now revalidates every file, so this should be rare - if it persists, clear the browser cache once.)
 - **`npm` is not recognised:** install Node.js, then close and reopen VS Code.
 
 ## Credits

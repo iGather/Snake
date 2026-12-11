@@ -15,6 +15,11 @@ const zlib = require('node:zlib');
 
 const PUBLIC_DIR = path.join(__dirname, 'public');
 const SCORES_FILE = path.join(__dirname, 'scores.json');
+// Where the board editor writes. BOARD_FILE lets the tests point somewhere safe.
+const BOARD_FILE = process.env.BOARD_FILE || path.join(PUBLIC_DIR, 'board.txt');
+const Board = require('./public/board.js');
+// POST is only allowed on these routes.
+const POST_PATHS = new Set(['/api/scores', '/api/board']);
 
 async function readScores() {
   try {
@@ -27,6 +32,13 @@ async function readScores() {
 
 async function writeScores(scores) {
   await fs.writeFile(SCORES_FILE, JSON.stringify(scores, null, 2));
+}
+
+// Scores are grouped by mode, difficulty and board version, so editing the board
+// (and bumping "version:" in public/board.txt) does not mix old and new times.
+function scoreKey(mode, diff, version) {
+  const v = Number.isInteger(version) && version > 0 ? version : 1;
+  return `${mode}-${diff}-v${v}`;
 }
 
 const TYPES = {
@@ -82,7 +94,7 @@ async function handle(req, res) {
 
   const { pathname } = new URL(req.url, 'http://localhost');
 
-  if (req.method === 'POST' && pathname !== '/api/scores') {
+  if (req.method === 'POST' && !POST_PATHS.has(pathname)) {
     res.setHeader('Allow', 'GET, HEAD, POST');
     return sendText(res, 405, 'Method not allowed', req);
   }
@@ -92,7 +104,7 @@ async function handle(req, res) {
       const searchParams = new URL(req.url, 'http://localhost').searchParams;
       const mode = searchParams.get('mode');
       const diff = searchParams.get('diff');
-      const key = `${mode}-${diff}`;
+      const key = scoreKey(mode, diff, Number.parseInt(searchParams.get('version'), 10));
       const scores = await readScores();
       return send(res, 200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
         JSON.stringify(scores[key] || []));
@@ -102,13 +114,13 @@ async function handle(req, res) {
       for await (const chunk of req) body += chunk;
       let data;
       try { data = JSON.parse(body); } catch { return sendText(res, 400, 'Invalid JSON', req); }
-      const { name, mode, diff, time } = data;
+      const { name, mode, diff, time, version } = data;
       if (typeof name !== 'string' || !name.trim() || !['1', '2'].includes(String(mode)) ||
           !['easy', 'medium', 'hard', 'extreme'].includes(diff) || typeof time !== 'number') {
         return sendText(res, 400, 'Invalid score', req);
       }
       const scores = await readScores();
-      const key = `${mode}-${diff}`;
+      const key = scoreKey(mode, diff, version);
       const list = scores[key] || [];
       list.push({ name: name.trim().slice(0, 20), mode: Number(mode), diff, time, at: Date.now() });
       list.sort((a, b) => a.time - b.time);
@@ -118,6 +130,23 @@ async function handle(req, res) {
         JSON.stringify({ ok: true, top10: scores[key] }));
     }
     return sendText(res, 405, 'Method not allowed', req);
+  }
+
+  // The board editor saves the hand-editable board here. It is validated before being written.
+  if (pathname === '/api/board') {
+    if (req.method !== 'POST') return sendText(res, 405, 'Method not allowed', req);
+    let body = '';
+    for await (const chunk of req) {
+      body += chunk;
+      if (body.length > 200000) return sendText(res, 413, 'Board file too large', req);
+    }
+    let layout;
+    try { layout = Board.parse(body); } catch (err) { return sendText(res, 400, err.message, req); }
+    const { errors } = Board.validate(layout);
+    if (errors.length) return sendText(res, 400, errors.join('; '), req);
+    await fs.writeFile(BOARD_FILE, body);
+    return send(res, 200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+      JSON.stringify({ ok: true, version: layout.version, ladders: Object.keys(layout.ladders).length, snakes: Object.keys(layout.snakes).length }));
   }
 
   if (pathname === '/healthz') {

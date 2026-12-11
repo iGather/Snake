@@ -12,8 +12,23 @@ const SPEEDS={easy:()=>1.68,medium:()=>2.4,hard:p=>5+3*p,extreme:p=>7+5*p};
 let diff='hard';
 const speed=pl=>SPEEDS[diff](pl.pos/END);
 
-// The board comes from board.js: ladders and snakes are objects of {startSquare: endSquare}.
-const { ladders, snakes } = Board.build();
+// The board comes from public/board.txt (hand-editable - see the README). ladders and snakes are
+// objects of {startSquare: endSquare}. If the file is missing or invalid we fall back to the
+// built-in generator so the game always starts.
+let ladders = {}, snakes = {}, boardVersion = 1;
+const boardReady = (async () => {
+  try {
+    const res = await fetch('board.txt', { cache: 'no-cache' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const layout = Board.parse(await res.text());
+    const { errors } = Board.validate(layout);
+    if (errors.length) throw new Error(errors.join('; '));
+    ({ ladders, snakes, version: boardVersion } = layout);
+  } catch (err) {
+    console.warn(`board.txt not used (${err.message}); using the built-in board`);
+    ({ ladders, snakes } = Board.build());
+  }
+})();
 
 // Caterpillar boss: appears behind a player when they reach the midpoint and chases them, 1.44x their speed on every level (1.2 plus 20%).
 // It only walks the normal squares, never ladders or snakes. If you slide down behind it, it turns round and comes back for you.
@@ -161,7 +176,8 @@ function draw(){
   (mode===2?[0,PW+DIV]:[0]).forEach((x0,i)=>overlay(i,x0));
 }
 
-function start(m){
+async function start(m){
+  await boardReady;
   mode=m;players=Array.from({length:m},()=>({pos:0,move:null,stall:0,cx:0,cy:0,boss:null,alert:0,caught:false}));
   cv.width=m===2?PW*2+DIV:PW;cv.height=PH;
   for(const pl of players){const q=pointOf(pl);pl.cx=q.x;pl.cy=q.y}
@@ -175,19 +191,19 @@ let savedName='';
 
 async function fetchScores(m,d){
   try{
-    const r=await fetch(`/api/scores?mode=${m}&diff=${encodeURIComponent(d)}`);
+    const r=await fetch(`/api/scores?mode=${m}&diff=${encodeURIComponent(d)}&version=${boardVersion}`);
     return await r.json();
   }catch{return[];}
 }
 
 async function postScore(name,m,d,t){
   try{
-    await fetch('/api/scores',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mode:m,diff:d,time:t})});
+    await fetch('/api/scores',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,mode:m,diff:d,time:t,version:boardVersion})});
   }catch{}
 }
 
 function showScoreboard(m=1,d=diff){
-  document.getElementById('scoreboard-mode').textContent=`Mode ${m} &middot; ${d}`;
+  document.getElementById('scoreboard-mode').textContent=`Mode ${m} &middot; ${d} &middot; board v${boardVersion}`;
   document.getElementById('scoreboard-list').textContent='Loading…';
   document.getElementById('scoreboard').hidden=false;
   menu.hidden=true;acts.hidden=true;

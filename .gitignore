@@ -17,3 +17,6 @@ npm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# runtime data (scoreboard is written here by the server)
+scores.json
